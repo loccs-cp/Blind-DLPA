@@ -1,23 +1,26 @@
-# Blind-DLPA: Unleashing the Power of Deep Learning for Blind Side-Channel Analysis
+# Blind-DLPA: An End-to-End Profiled Framework for Blind Side-Channel Analysis
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-Tested-red.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-This repository contains the implementation of the paper: **"Blind-DLPA: Unleashing the Power of Deep Learning for Blind Side-Channel Analysis"**. 
+This repository contains the public implementation accompanying the manuscript **"Blind-DLPA: An End-to-End Profiled Framework for Blind Side-Channel Analysis."**
 
 ## 📖 Overview
 
-Profiled Side-Channel Analysis (SCA) traditionally relies on a restrictive assumption: the attacker must know the plaintexts or ciphertexts during the attack phase. While Blind Side-Channel Analysis (BSCA) eliminates this data dependency, current methodologies remain severely bottlenecked by their strict reliance on manual Point-of-Interest (PoI) extraction and parameter-sensitive Gaussian error assumptions. Consequently, traditional BSCA largely fails against modern hiding (desynchronization) and random Boolean masking countermeasures.
+Blind-DLPA considers a **profiled blind side-channel analysis** setting. The attacker uses labeled measurements acquired from a profiling device with known inputs and keys to train the leakage model, but observes only leakage traces from the target device during key recovery. The plaintexts, ciphertexts, and other input-dependent metadata associated with the target traces are unavailable.
 
-In this repository, we introduce **Blind-DLPA**, the first end-to-end multi-task deep learning framework for profiled BSCA. By directly ingesting raw, unaligned traces, Blind-DLPA autonomously localizes and models the joint probability distributions of unmasked intermediate variables. This framework not only eliminates the need for manual PoI selection but also natively defeats desynchronized and masked implementations. Furthermore, we introduce an optimized neural-driven maximum likelihood criterion that leverages direct neural probability outputs, bypassing fragile Gaussian assumptions.
+The framework processes complete trace inputs with a multi-task neural network and estimates soft Hamming-weight posteriors for an input variable and a key-dependent intermediate variable. These posteriors are combined with candidate-specific theoretical joint distributions to rank the key hypotheses. This design avoids explicit Point-of-Interest (PoI) selection and the parameterized Gaussian label-error model used by several earlier BSCA methods.
+
+The public scripts reproduce the successful-key-recovery evaluations on unprotected AES, 16-bit Kyber, desynchronized AES, and masked AES. The manuscript also uses Ascon as a diagnostic boundary case. It shows that distinct key hypotheses can induce identical theoretical Hamming-weight joint distributions, which prevents unique key recovery under that representation.
+
 
 ### ✨ Key Contributions
 
-* **First Profiled DL-BSCA without PoI Extraction:** Operates directly on full trace sequences, implicitly extracting relevant features and removing the strong assumption of manual PoI selection.
-* **Optimized Neural MLE:** Replaces traditional variance-sensitive Gaussian assumptions with a robust, neural-driven maximum likelihood criterion, ensuring highly effective key recovery in noisy environments.
-* **End-to-End Attack on Protected Implementations:** Defeats both desynchronization and independent masking countermeasures natively. By exploiting implicit high-order neural unmasking, Blind-DLPA is the **first methodology to achieve successful blind key recovery against the protected ASCAD dataset** (requiring fewer than 100 traces), outperforming state-of-the-art approaches.
-* **Comprehensive Evaluation:** Demonstrated strong robustness across diverse cryptographic algorithms, including standard symmetric ciphers (AES), lightweight cryptography (Ascon), and Post-Quantum Cryptography (16-bit Kyber).
+- **End-to-end profiled BSCA without explicit PoI selection.** Blind-DLPA estimates the required Hamming-weight posteriors directly from complete trace inputs instead of relying on manually selected leakage samples.
+- **Neural-driven maximum-likelihood scoring.** Direct neural posterior outputs are combined with precomputed, candidate-specific joint distributions, avoiding a parameter-sensitive Gaussian model of label errors.
+- **Evaluation under desynchronization and Boolean masking.** The experiments show successful profiled blind key recovery on desynchronized AES and masked AES under the evaluated settings. To the best of our knowledge, the ASCAD experiment provides the **first reported profiled blind key recovery on this dataset**, reaching a guessing entropy of zero with 39 attack traces without using plaintexts, ciphertexts, or mask labels associated with the attack traces.
+- **Identification of an Ascon model ambiguity.** The analysis reveals previously overlooked collisions between candidate-key distributions in the Hamming-weight joint-distribution model used for Ascon. Consequently, no distinguisher relying only on this representation can uniquely identify the key.
 
 ## 📁 Project Structure
 
@@ -27,30 +30,31 @@ The codebase is highly modular and entirely self-contained:
 ├── core/
 │   ├── __init__.py
 │   ├── utils.py          # Cryptographic components, data loaders, and MLE engines
-│   ├── models.py         # Architectures for MTL-MLP, MTL-CNN, and Kyber-MLP
-│   └── trainer.py        # Shared training engine with Joint CCE loss
-│
-├── attack_aes.py         # Standard AES evaluation script
-├── attack_desync.py      # Desynchronized traces evaluation script
-├── attack_kyber.py       # PQC Kyber evaluation script
-├── attack_masked.py      # Masked AES (ASCAD) evaluation script
-│
-└── data/                 # Directory for datasets (.npy, .h5)
+│   ├── models.py         # MTL-MLP, MTL-CNN, and Kyber-MLP architectures
+│   └── trainer.py        # Shared training engine with joint CCE loss
+├── attack_aes.py         # Unprotected AES evaluation
+├── attack_desync.py      # Desynchronized AES evaluation
+├── attack_kyber.py       # 16-bit Kyber evaluation
+├── attack_masked.py      # Masked AES evaluation on ASCAD
+└── data/                 # Local datasets; not included in this repository
 ```
 ## 📊 Datasets
-Note: Due to file size limits, datasets are not included in this repository. Please download them from their respective official sources or Zenodo links.
+The datasets are not included in this repository because of their size. They can be obtained from the following sources.
+
+- **Unprotected AES, Kyber, and Ascon:** Download the datasets from this [Zenodo record](https://zenodo.org/records/15614359). 
+- **ASCAD:** Download the ASCAD v1 dataset using the instructions in the official [ANSSI-FR/ASCAD repository](https://github.com/ANSSI-FR/ASCAD/tree/master/ATMEGA_AES_v1). 
 ## ⚙️ Usage
 You can execute the evaluation scripts directly from the root directory. 
-```
-# Run standard AES evaluation
+```bash
+# Unprotected AES
 python attack_aes.py
 
-# Run desynchronized trace evaluation using CNN
+# Desynchronized AES using the CNN model
 python attack_desync.py
 
-# Run Kyber PQC evaluation
+# 16-bit Kyber
 python attack_kyber.py
 
-# Run Masked ASCAD evaluation (Includes High-Order Soft-Label MLE)
+# Masked AES on ASCAD
 python attack_masked.py
 ```
